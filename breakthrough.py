@@ -25,6 +25,7 @@ Usage
 """
 
 import sys
+import os
 import time
 import argparse
 
@@ -244,6 +245,7 @@ HEURISTICS = {
 # -----------------------------------------------------------------------------
 
 _nodes_visited = 0
+_USE_ALPHABETA = True   # overridden in main() via BREAKTHROUGH_ALGORITHM env-var
 
 def minimax(board, depth, alpha, beta, maximizing, me, opp, hfn):
     global _nodes_visited
@@ -405,7 +407,7 @@ def play_game(board, depth_b, hfn_b, depth_w, hfn_w,
     global _nodes_visited
     _nodes_visited = 0
 
-    current = W
+    current = B  # B is the first player
     rounds = 0
     start = time.time()
 
@@ -528,6 +530,10 @@ def main():
                     help='Wait for Enter between moves in visual mode')
 
     args = ap.parse_args()
+
+    # Honour BREAKTHROUGH_ALGORITHM env-var (set by run_game.sh)
+    global _USE_ALPHABETA
+    _USE_ALPHABETA = os.environ.get("BREAKTHROUGH_ALGORITHM", "alphabeta").lower() != "minimax"
 
     # -- Read board ------------------------------------------------------------
     if args.default_board:
