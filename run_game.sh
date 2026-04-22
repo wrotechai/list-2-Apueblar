@@ -1,34 +1,53 @@
 #!/bin/bash
 # ============================================================================
-# Breakthrough game runner — edit this file to invoke YOUR solution.
+# Breakthrough game runner — adapted for breakthrough.py
 #
-# The autograder calls this script with these positional arguments:
-#   $1 = algorithm            ("minimax" or "alphabeta")
-#   $2 = heuristic ID         (e.g., "1", "2", "3")
-#   $3 = depth                (e.g., "3")
+# Autograder call signature:
+#   bash run_game.sh <algorithm> <heuristic_id> <depth>
+#   stdin: board (m lines of space-separated B/W/_/o tokens)
 #
-# The starting board is provided via STDIN (m lines of n space-separated
-# tokens: B = Player 1, W = Player 2, _ = empty, o = last move origin).
+# breakthrough.py differences that this script bridges:
+#   1. Board input  : breakthrough.py reads a FILE (--board), not stdin.
+#                     → stdin is saved to a temp file, cleaned up on exit.
+#   2. Heuristic IDs: autograder sends "1"/"2"/"3"; breakthrough.py uses names.
+#                     → 1=piece  2=advance  3=threat  (4=central  5=combined)
+#   3. Algorithm    : breakthrough.py has no --algorithm flag yet.
+#                     → passed as BREAKTHROUGH_ALGORITHM env-var.
+#                       Add the two lines below near the top of breakthrough.py
+#                       main() to honour it (pure minimax = no alpha-beta cuts):
 #
-# Board convention:
-#   - Line 1 = top of the board
-#   - B (Player 1) starts at the top two rows, moves DOWNWARD
-#   - W (Player 2) starts at the bottom two rows, moves UPWARD
-#   - B wins by reaching the last row; W wins by reaching the first row
-#   - Player 1 (B) moves first
+#                         import os
+#                         _USE_ALPHABETA = os.environ.get(
+#                             "BREAKTHROUGH_ALGORITHM", "alphabeta"
+#                         ).lower() != "minimax"
 #
-# Your solution MUST output:
-#   stdout: The final board state (m lines of space-separated B/W/_/o),
-#           followed by a summary line with the round count and winner.
-#           Example summary: "Rounds: 15 Winner: B"
-#   stderr: Number of visited decision tree nodes (line 1),
-#           then computation time in seconds (line 2).
-#
-# Examples (uncomment and adapt ONE line):
-#   python3 solution.py --algorithm "$1" --heuristic "$2" --depth "$3"
-#   python3 solution.py "$1" "$2" "$3"
-#   python3 main.py "$1" "$2" "$3"
-#   java -jar solution.jar "$1" "$2" "$3"
+#                       Then in minimax(), guard the pruning lines:
+#                         if _USE_ALPHABETA and alpha >= beta:
+#                             break
 # ============================================================================
 
-python3 solution.py "$1" "$2" "$3"
+ALGORITHM="${1:-alphabeta}"
+HEURISTIC_ID="${2:-1}"
+DEPTH="${3:-3}"
+
+# ── Map heuristic ID → name ──────────────────────────────────────────────────
+case "$HEURISTIC_ID" in
+    1) HEURISTIC="piece"    ;;
+    2) HEURISTIC="advance"  ;;
+    3) HEURISTIC="threat"   ;;
+    4) HEURISTIC="central"  ;;
+    5) HEURISTIC="combined" ;;
+    *) HEURISTIC="piece"    ;;   # safe fallback
+esac
+
+# ── Save stdin board to a temp file ─────────────────────────────────────────
+TMPBOARD=$(mktemp /tmp/breakthrough_board_XXXXXX.txt)
+trap 'rm -f "$TMPBOARD"' EXIT   # always clean up, even on error
+cat > "$TMPBOARD"
+
+# ── Run the solution ─────────────────────────────────────────────────────────
+BREAKTHROUGH_ALGORITHM="$ALGORITHM" \
+    python3 breakthrough.py \
+        --board  "$TMPBOARD" \
+        -d       "$DEPTH"    \
+        -H       "$HEURISTIC"
